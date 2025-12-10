@@ -1,0 +1,153 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "../generated/client"
+}
+
+datasource db {
+  provider = "mongodb"
+  url      = env("DATABASE_URL")
+}
+
+enum CourtType {
+  INDOOR
+  OUTDOOR
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+  WAITLIST
+}
+
+enum PricingRuleType {
+  SURCHARGE
+  MULTIPLIER
+}
+
+enum PricingScope {
+  WEEKDAY
+  TIME_RANGE
+  COURT_TYPE
+  CUSTOM
+}
+
+enum WaitlistStatus {
+  PENDING
+  NOTIFIED
+  FILLED
+  CANCELLED
+}
+
+model Court {
+  id        String     @id @default(auto()) @map("_id") @db.ObjectId
+  name      String     @unique
+  type      CourtType
+  baseRate  Int        @default(1500) // cents
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  bookings  Booking[]
+  waitlists WaitlistEntry[]
+}
+
+model Equipment {
+  id            String             @id @default(auto()) @map("_id") @db.ObjectId
+  name          String
+  rentalFee     Int                // cents per booking
+  totalQuantity Int
+  isActive      Boolean            @default(true)
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+  bookingItems  BookingEquipment[]
+}
+
+model Coach {
+  id             String              @id @default(auto()) @map("_id") @db.ObjectId
+  name           String
+  bio            String?
+  hourlyRate     Int
+  isActive       Boolean             @default(true)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+  availabilities CoachAvailability[]
+  bookings       Booking[]
+}
+
+model CoachAvailability {
+  id          String @id @default(auto()) @map("_id") @db.ObjectId
+  coach       Coach  @relation(fields: [coachId], references: [id])
+  coachId     String @db.ObjectId
+  weekday     Int // 0 (Sunday) - 6 (Saturday)
+  startMinute Int // minutes from 00:00
+  endMinute   Int
+}
+
+model PricingRule {
+  id          String          @id @default(auto()) @map("_id") @db.ObjectId
+  name        String
+  description String?
+  type        PricingRuleType
+  scope       PricingScope
+  isActive    Boolean         @default(true)
+  priority    Int             @default(0)
+  config      Json
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+}
+
+model Booking {
+  id              String              @id @default(auto()) @map("_id") @db.ObjectId
+  userName        String
+  userEmail       String?
+  userPhone       String?
+  startTime       DateTime
+  endTime         DateTime
+  durationMinutes Int
+  court           Court               @relation(fields: [courtId], references: [id])
+  courtId         String @db.ObjectId
+  coach           Coach?              @relation(fields: [coachId], references: [id])
+  coachId         String? @db.ObjectId
+  status          BookingStatus       @default(CONFIRMED)
+  totalPrice      Int
+  priceBreakdown  Json
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+  equipmentItems  BookingEquipment[]
+  waitlistEntries WaitlistEntry[]
+
+  @@index([courtId, startTime, endTime])
+  @@index([coachId, startTime, endTime])
+}
+
+model BookingEquipment {
+  id          String    @id @default(auto()) @map("_id") @db.ObjectId
+  booking     Booking   @relation(fields: [bookingId], references: [id])
+  bookingId   String @db.ObjectId
+  equipment   Equipment @relation(fields: [equipmentId], references: [id])
+  equipmentId String @db.ObjectId
+  quantity    Int
+  unitFee     Int
+}
+
+model WaitlistEntry {
+  id           String         @id @default(auto()) @map("_id") @db.ObjectId
+  userName     String
+  userEmail    String?
+  userPhone    String?
+  startTime    DateTime
+  endTime      DateTime
+  desiredCourt Court?         @relation(fields: [desiredCourtId], references: [id])
+  desiredCourtId String? @db.ObjectId
+  desiredType  CourtType?
+  notes        String?
+  status       WaitlistStatus @default(PENDING)
+  booking      Booking?       @relation(fields: [bookingId], references: [id])
+  bookingId    String? @db.ObjectId
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  @@index([desiredCourtId, startTime, endTime])
+}

@@ -1,0 +1,1 @@
+const {PrismaClient}=require("./generated/client"); const prisma=new PrismaClient(); (async()=>{console.log("courts", await prisma.court.findMany()); console.log("coaches", await prisma.coach.findMany()); console.log("equipment", await prisma.equipment.findMany()); await prisma.$disconnect();})();
