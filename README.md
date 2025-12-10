@@ -34,7 +34,7 @@ By default the frontend expects the API at `http://localhost:4000/api` (configur
 - `POST /api/bookings` → atomic booking (court + coach + equipment); `waitlistIfFull` to auto waitlist
 - Admin: `POST/PATCH /api/admin/courts|equipment|coaches|pricing-rules`
 
-## Design Write-up (≈350 words)
+## Design Write-up 
 The data model centers on `Booking`, which links a user to a `Court`, optional `Coach`, and equipment items. Time is stored as `startTime`/`endTime` with `durationMinutes` for quick pricing math. `Court` tracks `type` (INDOOR/OUTDOOR), a per-hour `baseRate`, and activity flags. `Equipment` keeps `totalQuantity` so we can aggregate usage per overlapping slot. `Coach` has `hourlyRate` and `CoachAvailability` entries (weekday + minute ranges) for future finer-grain checks. `PricingRule` is a generic rule table with `scope` (weekday, time range, court type, or custom), `type` (surcharge vs multiplier), JSON `config`, and `priority`; this avoids hardcoding peak/weekend/indoor logic. `WaitlistEntry` captures intent when a slot is full, referencing preferred court/type and desired time.
 
 Availability: `ensureAvailability` runs inside a Prisma transaction. It checks overlapping bookings for the selected court and, if provided, the coach. Equipment availability is computed by summing `BookingEquipment.quantity` for overlapping confirmed bookings and ensuring it stays under `Equipment.totalQuantity`. If any check fails, the transaction aborts and the API can optionally place the user on the waitlist. This keeps booking atomic—either all resources are reserved or none are.
